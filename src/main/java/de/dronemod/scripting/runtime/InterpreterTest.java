@@ -12,20 +12,55 @@ public class InterpreterTest {
     public static void main(String[] args) {
         Interpreter interpreter = new Interpreter();
 
-        // First execution
-        String firstSource = """
-            a = 10
-            print(a)
-            """;
+        String source = """
+        print("Start")
 
-        runScript(interpreter, firstSource);
+        for i in range(5):
+            if i == 2:
+                print("Skipping 2")
+                continue
 
-        // Second execution
-        String secondSource = """
-            print(a)
-            """;
+            print(i)
 
-        runScript(interpreter, secondSource);
+        print("Loop finished")
+
+        for j in range(5):
+            if j == 3:
+                print("Breaking at 3")
+                break
+
+            print(j)
+
+        print("Finished")
+        """;
+
+        Lexer lexer = new Lexer(source);
+        Parser parser = new Parser(lexer.tokenize());
+
+        List<Statement> statements = parser.parse();
+
+        interpreter.interpret(statements);
+
+// Erstes Statement ausführen
+        interpreter.executeNext();
+
+// Interpreter pausieren
+        interpreter.pause();
+        System.out.println(interpreter.getState());
+
+// Versuch, während der Pause weiter auszuführen
+        interpreter.executeNext();
+
+// Fortsetzen
+        interpreter.resume();
+        System.out.println(interpreter.getState());
+
+// Restliches Skript ausführen
+        while (interpreter.executeNext()) {
+            // Continue executing
+        }
+
+        System.out.println(interpreter.getState());
     }
 
     private static void runScript(Interpreter interpreter, String source) {
@@ -36,6 +71,13 @@ public class InterpreterTest {
 
         try {
             interpreter.interpret(statements);
+            System.out.println(interpreter.getState());
+
+            while (interpreter.executeNext()) {
+                // Continue executing
+            }
+            System.out.println(interpreter.getState());
+
         } catch (RuntimeException exception) {
             System.out.println(exception.getMessage());
 

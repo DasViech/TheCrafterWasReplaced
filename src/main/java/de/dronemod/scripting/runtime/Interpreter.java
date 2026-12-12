@@ -7,11 +7,14 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.ArrayDeque;
+import java.util.Deque;
 
 public class Interpreter {
 
     private Environment environment;
-    private int loopDepth = 0;
+    private final Deque<Object> executionStack = new ArrayDeque<>();
+    private InterpreterState state = InterpreterState.READY;
 
     public Interpreter() {
 
@@ -19,13 +22,14 @@ public class Interpreter {
 
     public void interpret(List<Statement> statements) {
         environment = new Environment();
+        executionStack.clear();
 
-        for (Statement statement : statements) {
-            execute(statement);
-        }
+        executionStack.push(new ExecutionFrame(statements));
+
+        state = InterpreterState.READY;
     }
 
-    private void execute(Statement statement) {
+    private ExecutionResult execute(Statement statement) {
         if (statement instanceof AssignmentStatement assignmentStatement) {
             Object value = evaluate(assignmentStatement.getValue());
 
@@ -37,9 +41,9 @@ public class Interpreter {
             }
         }
         else if (statement instanceof BlockStatement blockStatement) {
-            for (Statement innerStatement : blockStatement.getStatements()) {
-                execute(innerStatement);
-            }
+            executionStack.push(
+                    new ExecutionFrame(blockStatement.getStatements())
+            );
         }
         else if (statement instanceof IfStatement ifStatement) {
             Object condition = evaluate(ifStatement.getCondition());
@@ -58,68 +62,40 @@ public class Interpreter {
             }
         }
         else if (statement instanceof WhileStatement whileStatement) {
-            loopDepth++;
-
-            try {
-                while (true) {
-                    Object condition = evaluate(whileStatement.getCondition());
-                    if (!(condition instanceof Boolean)) {
-                        throw new RuntimeException(
-                                "While condition must be a boolean",
-                                whileStatement.getLine(),
-                                whileStatement.getColumn()
-                        );
-                    }
-                    if (!(Boolean) condition) {
-                        break;
-                    }
-                    try {
-                        execute(whileStatement.getBody());
-                    } catch (BreakSignal breakSignal) {
-                        break;
-                    } catch (ContinueSignal continueSignal) {
-
-                    }
-                }
-            } finally {
-                loopDepth--;
-            }
+            executionStack.push(
+                    new WhileFrame(
+                            whileStatement.getCondition(),
+                            whileStatement.getBody()
+                    )
+            );
         }
         else if (statement instanceof ForStatement forStatement) {
             Object iterable = evaluate(forStatement.getIterable());
-            loopDepth++;
 
-            try {
-                if (!(iterable instanceof List<?> list)) {
-                    throw new RuntimeException(
-                            "For loop iterable must be a list",
-                            forStatement.getLine(),
-                            forStatement.getColumn()
-                    );
-                }
-                String variableName = forStatement.getVariable().getName();
-
-                for (Object value : list) {
-                    if (environment.contains(variableName)) {
-                        environment.assign(variableName, value);
-                    }
-                    else {
-                        environment.define(variableName, value);
-                    }
-                    try {
-                        execute(forStatement.getBody());
-                    } catch (BreakSignal breakSignal) {
-                        break;
-                    } catch (ContinueSignal continueSignal) {
-
-                    }
-                }
-            } finally {
-                loopDepth--;
+            if (!(iterable instanceof List<?> list)) {
+                throw new RuntimeException(
+                        "For loop iterable must be a list",
+                        forStatement.getLine(),
+                        forStatement.getColumn()
+                );
             }
+
+            executionStack.push(
+                    new ForFrame(
+                            forStatement.getVariable().getName(),
+                            list,
+                            forStatement.getBody()
+                    )
+            );
         }
         else if (statement instanceof ExpressionStatement expressionStatement) {
-            evaluate(expressionStatement.getExpression());
+            Expression expression = expressionStatement.getExpression();
+
+            if (expression instanceof CallExpression callExpression) {
+                return executeFunction(callExpression);
+            }
+
+            evaluate(expression);
         }
         else if (statement instanceof CompoundAssignmentStatement compoundAssignmentStatement) {
             String variableName = compoundAssignmentStatement.getName();
@@ -157,23 +133,28 @@ public class Interpreter {
             environment.assign(variableName, result);
         }
         else if (statement instanceof BreakStatement breakStatement) {
-            if (loopDepth == 0) {
+            if (!isInsideLoop()) {
                 throw new RuntimeException(
                         "break can only be used inside a loop",
                         breakStatement.getLine(),
                         breakStatement.getColumn()
                 );
             }
-            throw new BreakSignal();
+
+            breakLoop();
         }
         else if (statement instanceof ContinueStatement continueStatement) {
-            if (loopDepth == 0) {
-                throw new RuntimeException("continue can only be used inside a loop",
+            if (!isInsideLoop()) {
+                throw new RuntimeException(
+                        "continue can only be used inside a loop",
                         continueStatement.getLine(),
-                        continueStatement.getColumn());
+                        continueStatement.getColumn()
+                );
             }
-            throw new ContinueSignal();
+
+            continueLoop();
         }
+        return ExecutionResult.CONTINUE;
     }
 
     private Object evaluate(Expression expression) {
@@ -385,18 +366,6 @@ public class Interpreter {
 
                     return iterable;
                 }
-                else if (functionName.equals("print")) {
-                    if (callExpression.getArguments().size() != 1) {
-                        throw new RuntimeException(
-                                "Expected one argument",
-                                callExpression.getLine(),
-                                callExpression.getColumn()
-                        );
-                    }
-                    Object value = evaluate(callExpression.getArguments().getFirst());
-                    System.out.println(value);
-                    return null;
-                }
                 else {
                     throw new RuntimeException(
                             "Unknown function: " + functionName,
@@ -452,6 +421,185 @@ public class Interpreter {
 
     public Map<String, Object> getVariables() {
         return environment.getVariables();
+    }
+
+    public boolean executeNext() {
+
+        if (state == InterpreterState.PAUSED) {
+            return false;
+        }
+
+        if (state == InterpreterState.FINISHED) {
+            return false;
+        }
+
+        if (state == InterpreterState.READY) {
+            state = InterpreterState.RUNNING;
+        }
+
+        if (executionStack.isEmpty()) {
+            state = InterpreterState.FINISHED;
+            return false;
+        }
+
+        Object frame = executionStack.peek();
+
+        if (frame instanceof ExecutionFrame executionFrame) {
+            ExecutionResult result = executeFrame(executionFrame);
+
+            if (result == ExecutionResult.PAUSE) {
+                pause();
+                return false;
+            }
+        }
+        else if (frame instanceof WhileFrame whileFrame) {
+            executeWhileFrame(whileFrame);
+        }
+        else if (frame instanceof ForFrame forFrame) {
+            executeForFrame(forFrame);
+        }
+
+        if (executionStack.isEmpty()) {
+            state = InterpreterState.FINISHED;
+            return false;
+        }
+
+        return true;
+    }
+
+    private ExecutionResult executeFrame(ExecutionFrame frame) {
+
+        if (frame.getCurrentIndex() >= frame.getStatements().size()) {
+            executionStack.pop();
+            return ExecutionResult.CONTINUE;
+        }
+
+        Statement statement = frame.getStatements().get(frame.getCurrentIndex());
+        frame.advance();
+
+        return execute(statement);
+    }
+
+    private void executeWhileFrame(WhileFrame frame) {
+
+        Object condition = evaluate(frame.getCondition());
+
+        if (!(condition instanceof Boolean)) {
+            throw new RuntimeException("While condition must be a boolean");
+        }
+
+        if ((Boolean) condition) {
+            executionStack.push(
+                    new ExecutionFrame(frame.getBody().getStatements())
+            );
+        }
+        else {
+            executionStack.pop();
+        }
+    }
+
+    private void executeForFrame(ForFrame frame) {
+
+        if (frame.getCurrentIndex() >= frame.getValues().size()) {
+            executionStack.pop();
+            return;
+        }
+
+        Object value = frame.getValues().get(frame.getCurrentIndex());
+
+        if (environment.contains(frame.getVariableName())) {
+            environment.assign(frame.getVariableName(), value);
+        }
+        else {
+            environment.define(frame.getVariableName(), value);
+        }
+
+        frame.advance();
+
+        executionStack.push(
+                new ExecutionFrame(frame.getBody().getStatements())
+        );
+    }
+
+    private void removeCurrentFrame() {
+        executionStack.pop();
+    }
+
+    private void breakLoop() {
+        while (!executionStack.isEmpty()
+                && !(executionStack.peek() instanceof WhileFrame)
+                && !(executionStack.peek() instanceof ForFrame)) {
+
+            removeCurrentFrame();
+        }
+
+        if (!executionStack.isEmpty()) {
+            removeCurrentFrame();
+        }
+    }
+
+    private boolean isInsideLoop() {
+        for (Object frame : executionStack) {
+            if (frame instanceof WhileFrame || frame instanceof ForFrame) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private void continueLoop() {
+        while (!executionStack.isEmpty()
+                && !(executionStack.peek() instanceof WhileFrame)
+                && !(executionStack.peek() instanceof ForFrame)) {
+
+            removeCurrentFrame();
+        }
+    }
+
+    public InterpreterState getState() {
+        return state;
+    }
+
+    public void pause() {
+        if (state == InterpreterState.RUNNING) {
+            state = InterpreterState.PAUSED;
+        }
+    }
+
+    public void resume() {
+        if (state == InterpreterState.PAUSED) {
+            state = InterpreterState.RUNNING;
+        }
+    }
+
+    private ExecutionResult executeFunction(CallExpression callExpression) {
+        Expression callee = callExpression.getCallee();
+
+        if (callee instanceof VariableExpression variableExpression) {
+            String functionName = variableExpression.getName();
+
+            if (functionName.equals("print")) {
+                if (callExpression.getArguments().size() != 1) {
+                    throw new RuntimeException(
+                            "Expected one argument",
+                            callExpression.getLine(),
+                            callExpression.getColumn()
+                    );
+                }
+
+                Object value = evaluate(callExpression.getArguments().getFirst());
+                System.out.println(value);
+
+                return ExecutionResult.CONTINUE;
+            }
+        }
+
+        throw new RuntimeException(
+                "Unknown function",
+                callExpression.getLine(),
+                callExpression.getColumn()
+        );
     }
 
 }

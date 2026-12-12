@@ -10,7 +10,8 @@ public class BinaryExpression extends Expression {
     private final TokenType operator;
     private final Expression right;
 
-    public BinaryExpression(Expression left, TokenType operator, Expression right) {
+    public BinaryExpression(Expression left, TokenType operator, Expression right, int line, int column) {
+        super(line, column);
         this.left = Objects.requireNonNull(left);
         this.operator = Objects.requireNonNull(operator);
         this.right = Objects.requireNonNull(right);

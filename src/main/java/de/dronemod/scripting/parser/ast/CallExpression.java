@@ -8,7 +8,8 @@ public class CallExpression extends Expression {
     private final Expression callee;
     private final List<Expression> arguments;
 
-    public CallExpression(Expression callee, List<Expression> arguments) {
+    public CallExpression(Expression callee, List<Expression> arguments, int line, int column) {
+        super(line, column);
         this.callee = Objects.requireNonNull(callee);
         this.arguments = List.copyOf(Objects.requireNonNull(arguments));
     }

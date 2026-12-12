@@ -10,14 +10,16 @@ import java.util.Objects;
 
 public class Interpreter {
 
-    private final Environment environment;
+    private Environment environment;
     private int loopDepth = 0;
 
     public Interpreter() {
-        this.environment = new Environment();
+
     }
 
     public void interpret(List<Statement> statements) {
+        environment = new Environment();
+
         for (Statement statement : statements) {
             execute(statement);
         }
@@ -42,7 +44,11 @@ public class Interpreter {
         else if (statement instanceof IfStatement ifStatement) {
             Object condition = evaluate(ifStatement.getCondition());
             if (!(condition instanceof Boolean)) {
-                throw new RuntimeException("If condition must be a boolean");
+                throw new RuntimeException(
+                        "If condition must be a boolean",
+                        ifStatement.getLine(),
+                        ifStatement.getColumn()
+                );
             }
             if ((Boolean) condition) {
                 execute(ifStatement.getThenBlock());
@@ -58,7 +64,11 @@ public class Interpreter {
                 while (true) {
                     Object condition = evaluate(whileStatement.getCondition());
                     if (!(condition instanceof Boolean)) {
-                        throw new RuntimeException("While condition must be a boolean");
+                        throw new RuntimeException(
+                                "While condition must be a boolean",
+                                whileStatement.getLine(),
+                                whileStatement.getColumn()
+                        );
                     }
                     if (!(Boolean) condition) {
                         break;
@@ -80,23 +90,28 @@ public class Interpreter {
             loopDepth++;
 
             try {
-                if (iterable instanceof List<?> list) {
-                    String variableName = forStatement.getVariable().getName();
+                if (!(iterable instanceof List<?> list)) {
+                    throw new RuntimeException(
+                            "For loop iterable must be a list",
+                            forStatement.getLine(),
+                            forStatement.getColumn()
+                    );
+                }
+                String variableName = forStatement.getVariable().getName();
 
-                    for (Object value : list) {
-                        if (environment.contains(variableName)) {
-                            environment.assign(variableName, value);
-                        }
-                        else {
-                            environment.define(variableName, value);
-                        }
-                        try {
-                            execute(forStatement.getBody());
-                        } catch (BreakSignal breakSignal) {
-                            break;
-                        } catch (ContinueSignal continueSignal) {
+                for (Object value : list) {
+                    if (environment.contains(variableName)) {
+                        environment.assign(variableName, value);
+                    }
+                    else {
+                        environment.define(variableName, value);
+                    }
+                    try {
+                        execute(forStatement.getBody());
+                    } catch (BreakSignal breakSignal) {
+                        break;
+                    } catch (ContinueSignal continueSignal) {
 
-                        }
                     }
                 }
             } finally {
@@ -108,32 +123,54 @@ public class Interpreter {
         }
         else if (statement instanceof CompoundAssignmentStatement compoundAssignmentStatement) {
             String variableName = compoundAssignmentStatement.getName();
-            LiteralExpression variableValue = new LiteralExpression(environment.get(variableName));
+            Object currentValue = evaluate(new VariableExpression(
+                    variableName,
+                    compoundAssignmentStatement.getLine(),
+                    compoundAssignmentStatement.getColumn()
+            ));
+
+            LiteralExpression variableValue = new LiteralExpression(
+                    currentValue,
+                    compoundAssignmentStatement.getLine(),
+                    compoundAssignmentStatement.getColumn()
+            );
             TokenType operator = switch (compoundAssignmentStatement.getOperator()) {
                 case PLUS_ASSIGN -> TokenType.PLUS;
                 case MINUS_ASSIGN -> TokenType.MINUS;
                 case MULTIPLY_ASSIGN -> TokenType.MULTIPLY;
                 case DIVIDE_ASSIGN -> TokenType.DIVIDE;
-                default -> throw new RuntimeException("Unsupported compound operator");
+                default -> throw new RuntimeException(
+                        "Unsupported compound operator",
+                        compoundAssignmentStatement.getLine(),
+                        compoundAssignmentStatement.getColumn()
+                );
             };
             Expression secondValue = compoundAssignmentStatement.getValue();
             Object result = evaluate(new BinaryExpression(
                     variableValue,
                     operator,
-                    secondValue
+                    secondValue,
+                    compoundAssignmentStatement.getLine(),
+                    compoundAssignmentStatement.getColumn()
             ));
 
             environment.assign(variableName, result);
         }
-        else if (statement instanceof BreakStatement) {
+        else if (statement instanceof BreakStatement breakStatement) {
             if (loopDepth == 0) {
-                throw new RuntimeException("break can only be used inside a loop");
+                throw new RuntimeException(
+                        "break can only be used inside a loop",
+                        breakStatement.getLine(),
+                        breakStatement.getColumn()
+                );
             }
             throw new BreakSignal();
         }
-        else if (statement instanceof ContinueStatement) {
+        else if (statement instanceof ContinueStatement continueStatement) {
             if (loopDepth == 0) {
-                throw new RuntimeException("continue can only be used inside a loop");
+                throw new RuntimeException("continue can only be used inside a loop",
+                        continueStatement.getLine(),
+                        continueStatement.getColumn());
             }
             throw new ContinueSignal();
         }
@@ -144,121 +181,158 @@ public class Interpreter {
             return literalExpression.getValue();
         }
         else if (expression instanceof VariableExpression variableExpression) {
-            return environment.get(variableExpression.getName());
+            try {
+                return environment.get(variableExpression.getName());
+            } catch (RuntimeException exception) {
+                if (exception.hasPosition()) {
+                    throw exception;
+                }
+
+                throw new RuntimeException(
+                        exception.getMessage(),
+                        variableExpression.getLine(),
+                        variableExpression.getColumn()
+                );
+            }
         }
         else if (expression instanceof BinaryExpression binaryExpression) {
-            Object left = evaluate(binaryExpression.getLeft());
 
-            if (binaryExpression.getOperator() == TokenType.AND
-                    && Boolean.FALSE.equals(left)) {
-                return false;
-            }
+            try {
+                Object left = evaluate(binaryExpression.getLeft());
 
-            if (binaryExpression.getOperator() == TokenType.OR
-                    && Boolean.TRUE.equals(left)) {
-                return true;
-            }
+                if (binaryExpression.getOperator() == TokenType.AND
+                        && Boolean.FALSE.equals(left)) {
+                    return false;
+                }
 
-            Object right = evaluate(binaryExpression.getRight());
-            boolean bothIntegers = left instanceof Integer && right instanceof Integer;
-            switch (binaryExpression.getOperator()) {
-                case PLUS:
-                    if (left instanceof String && right instanceof String) {
-                        return (String) left + (String) right;
-                    }
-                    checkNumberOperands(left, right);
-                    if (bothIntegers) {
-                        return ((Integer) left) + ((Integer) right);
-                    }
-                    return ((Number) left).doubleValue() + ((Number) right).doubleValue();
-                case MINUS:
-                    checkNumberOperands(left, right);
-                    if (bothIntegers) {
-                        return ((Integer) left) - ((Integer) right);
-                    }
-                    return ((Number) left).doubleValue() - ((Number) right).doubleValue();
-                case MULTIPLY:
-                    checkNumberOperands(left, right);
-                    if (bothIntegers) {
-                        return ((Integer) left) * ((Integer) right);
-                    }
-                    return ((Number) left).doubleValue() * ((Number) right).doubleValue();
-                case DIVIDE:
-                    checkNumberOperands(left, right);
-                    if (((Number) right).doubleValue() == 0.0) {
-                        throw new RuntimeException("Division by zero");
-                    }
-                    return ((Number) left).doubleValue() / ((Number) right).doubleValue();
-                case MODULO:
-                    checkNumberOperands(left, right);
-                    if (((Number) right).doubleValue() == 0.0) {
-                        throw new RuntimeException("Division by zero");
-                    }
-                    if (bothIntegers) {
-                        return ((Integer) left) % ((Integer) right);
-                    }
-                    return ((Number) left).doubleValue() % ((Number) right).doubleValue();
-                case POWER:
-                    checkNumberOperands(left, right);
-                    double result = Math.pow(
-                            ((Number) left).doubleValue(),
-                            ((Number) right).doubleValue()
-                    );
+                if (binaryExpression.getOperator() == TokenType.OR
+                        && Boolean.TRUE.equals(left)) {
+                    return true;
+                }
 
-                    if (bothIntegers && result == Math.floor(result)) {
-                        return (int) result;
-                    }
+                Object right = evaluate(binaryExpression.getRight());
+                boolean bothIntegers = left instanceof Integer && right instanceof Integer;
+                switch (binaryExpression.getOperator()) {
+                    case PLUS:
+                        if (left instanceof String && right instanceof String) {
+                            return (String) left + (String) right;
+                        }
+                        checkNumberOperands(left, right, binaryExpression);
+                        if (bothIntegers) {
+                            return ((Integer) left) + ((Integer) right);
+                        }
+                        return ((Number) left).doubleValue() + ((Number) right).doubleValue();
+                    case MINUS:
+                        checkNumberOperands(left, right, binaryExpression);
+                        if (bothIntegers) {
+                            return ((Integer) left) - ((Integer) right);
+                        }
+                        return ((Number) left).doubleValue() - ((Number) right).doubleValue();
+                    case MULTIPLY:
+                        checkNumberOperands(left, right, binaryExpression);
+                        if (bothIntegers) {
+                            return ((Integer) left) * ((Integer) right);
+                        }
+                        return ((Number) left).doubleValue() * ((Number) right).doubleValue();
+                    case DIVIDE:
+                        checkNumberOperands(left, right, binaryExpression);
+                        if (((Number) right).doubleValue() == 0.0) {
+                            throw new RuntimeException("Division by zero");
+                        }
+                        return ((Number) left).doubleValue() / ((Number) right).doubleValue();
+                    case MODULO:
+                        checkNumberOperands(left, right, binaryExpression);
+                        if (((Number) right).doubleValue() == 0.0) {
+                            throw new RuntimeException("Division by zero");
+                        }
+                        if (bothIntegers) {
+                            return ((Integer) left) % ((Integer) right);
+                        }
+                        return ((Number) left).doubleValue() % ((Number) right).doubleValue();
+                    case POWER:
+                        checkNumberOperands(left, right, binaryExpression);
+                        double result = Math.pow(
+                                ((Number) left).doubleValue(),
+                                ((Number) right).doubleValue()
+                        );
 
-                    return result;
-                case EQUALS:
-                    return Objects.equals(left, right);
-                case NOT_EQUALS:
-                    return !Objects.equals(left, right);
-                case GREATER:
-                    checkNumberOperands(left, right);
-                    return ((Number) left).doubleValue() > ((Number) right).doubleValue();
-                case LESS:
-                    checkNumberOperands(left, right);
-                    return ((Number) left).doubleValue() < ((Number) right).doubleValue();
+                        if (bothIntegers && result == Math.floor(result)) {
+                            return (int) result;
+                        }
 
-                case GREATER_EQUAL:
-                    checkNumberOperands(left, right);
-                    return ((Number) left).doubleValue() >= ((Number) right).doubleValue();
+                        return result;
+                    case EQUALS:
+                        return Objects.equals(left, right);
+                    case NOT_EQUALS:
+                        return !Objects.equals(left, right);
+                    case GREATER:
+                        checkNumberOperands(left, right, binaryExpression);
+                        return ((Number) left).doubleValue() > ((Number) right).doubleValue();
+                    case LESS:
+                        checkNumberOperands(left, right, binaryExpression);
+                        return ((Number) left).doubleValue() < ((Number) right).doubleValue();
 
-                case LESS_EQUAL:
-                    checkNumberOperands(left, right);
-                    return ((Number) left).doubleValue() <= ((Number) right).doubleValue();
-                case AND:
-                    checkBooleanOperands(left, right);
-                    return (boolean) left && (boolean) right;
-                case OR:
-                    checkBooleanOperands(left, right);
-                    return (boolean) left || (boolean) right;
-                default:
-                    throw new RuntimeException("Unsupported binary operator");
+                    case GREATER_EQUAL:
+                        checkNumberOperands(left, right, binaryExpression);
+                        return ((Number) left).doubleValue() >= ((Number) right).doubleValue();
+
+                    case LESS_EQUAL:
+                        checkNumberOperands(left, right, binaryExpression);
+                        return ((Number) left).doubleValue() <= ((Number) right).doubleValue();
+                    case AND:
+                        checkBooleanOperands(left, right, binaryExpression);
+                        return (boolean) left && (boolean) right;
+                    case OR:
+                        checkBooleanOperands(left, right, binaryExpression);
+                        return (boolean) left || (boolean) right;
+                    default:
+                        throw new RuntimeException("Unsupported binary operator");
+                }
+            } catch (RuntimeException exception) {
+                if (exception.hasPosition()) {
+                    throw exception;
+                }
+
+                throw new RuntimeException(
+                        exception.getMessage(),
+                        binaryExpression.getLine(),
+                        binaryExpression.getColumn()
+                );
             }
         }
         else if (expression instanceof UnaryExpression unaryExpression) {
-            Object operand = evaluate(unaryExpression.getOperand());
+            try {
+                Object operand = evaluate(unaryExpression.getOperand());
 
-            switch (unaryExpression.getOperator()) {
-                case MINUS:
-                    if (operand instanceof Integer) {
-                        return -(Integer) operand;
-                    }
-                    if (operand instanceof Double) {
-                        return -((Double) operand);
-                    }
-                    throw new RuntimeException("Operand must be a number");
+                switch (unaryExpression.getOperator()) {
+                    case MINUS:
+                        if (operand instanceof Integer) {
+                            return -(Integer) operand;
+                        }
+                        if (operand instanceof Double) {
+                            return -((Double) operand);
+                        }
+                        throw new RuntimeException("Operand must be a number");
 
-                case NOT:
-                    if (operand instanceof Boolean) {
-                        return !(Boolean) operand;
-                    }
-                    throw new RuntimeException("Operand must be a boolean");
+                    case NOT:
+                        if (operand instanceof Boolean) {
+                            return !(Boolean) operand;
+                        }
+                        throw new RuntimeException("Operand must be a boolean");
 
-                default:
-                    throw new RuntimeException("Unsupported unary operator");
+                    default:
+                        throw new RuntimeException("Unsupported unary operator");
+                }
+            } catch (RuntimeException exception) {
+                if (exception.hasPosition()) {
+                    throw exception;
+                }
+
+                throw new RuntimeException(
+                        exception.getMessage(),
+                        unaryExpression.getLine(),
+                        unaryExpression.getColumn()
+                );
             }
         }
         else if (expression instanceof CallExpression callExpression) {
@@ -268,49 +342,108 @@ public class Interpreter {
                 String functionName = variableExpression.getName();
 
                 if (functionName.equals("range")) {
-                    if (callExpression.getArguments().size() != 1) {
-                        throw new RuntimeException("Expected one argument");
+                    int argumentCount = callExpression.getArguments().size();
+                    if (callExpression.getArguments().isEmpty() || argumentCount > 3) {
+                        throw new RuntimeException(
+                                "Expected one to three arguments",
+                                callExpression.getLine(),
+                                callExpression.getColumn()
+                        );
                     }
-                    Object number = evaluate(callExpression.getArguments().getFirst());
-                    if (number instanceof Integer integer) {
-                        List<Integer> iterable = new ArrayList<>();
-                        int count = 0;
-                        while (count < integer) {
-                            iterable.add(count);
-                            count++;
-                        }
-                        return iterable;
+                    int start = 0;
+                    int stop;
+                    int step = 1;
+
+                    if (argumentCount == 1) {
+                        stop = getIntegerArgument(callExpression, 0);
+                    }
+                    else if (argumentCount == 2) {
+                        start = getIntegerArgument(callExpression, 0);
+                        stop = getIntegerArgument(callExpression, 1);
                     }
                     else {
-                        throw new RuntimeException("range() argument must be an integer");
+                        start = getIntegerArgument(callExpression, 0);
+                        stop = getIntegerArgument(callExpression, 1);
+                        step = getIntegerArgument(callExpression, 2);
                     }
+                    if (step == 0) {
+                        Expression stepArgument = callExpression.getArguments().get(2);
+
+                        throw new RuntimeException(
+                                "range() step cannot be zero",
+                                stepArgument.getLine(),
+                                stepArgument.getColumn()
+                        );
+                    }
+                    List<Integer> iterable = new ArrayList<>();
+
+                    for (int count = start;
+                         step > 0 ? count < stop : count > stop;
+                         count += step) {
+                        iterable.add(count);
+                    }
+
+                    return iterable;
                 }
                 else if (functionName.equals("print")) {
                     if (callExpression.getArguments().size() != 1) {
-                        throw new RuntimeException("Expected one argument");
+                        throw new RuntimeException(
+                                "Expected one argument",
+                                callExpression.getLine(),
+                                callExpression.getColumn()
+                        );
                     }
                     Object value = evaluate(callExpression.getArguments().getFirst());
                     System.out.println(value);
                     return null;
                 }
                 else {
-                    throw new RuntimeException("Unknown function: " + functionName);
+                    throw new RuntimeException(
+                            "Unknown function: " + functionName,
+                            callExpression.getLine(),
+                            callExpression.getColumn()
+                    );
                 }
             }
         }
-        throw new RuntimeException("Unsupported expression");
+        throw new RuntimeException(
+                "Unsupported expression",
+                expression.getLine(),
+                expression.getColumn()
+        );
     }
 
-    private void checkNumberOperands(Object left, Object right) {
+    private void checkNumberOperands(Object left, Object right, BinaryExpression expression) {
         if (!(left instanceof Number) || !(right instanceof Number)) {
-            throw new RuntimeException("Operands must be numbers");
+            throw new RuntimeException(
+                    "Operands must be numbers",
+                    expression.getLine(),
+                    expression.getColumn()
+            );
         }
     }
 
-    private void checkBooleanOperands(Object left, Object right) {
+    private void checkBooleanOperands(Object left, Object right, BinaryExpression expression) {
         if (!(left instanceof Boolean) || !(right instanceof Boolean)) {
-            throw new RuntimeException("Operands must be booleans");
+            throw new RuntimeException("Operands must be booleans",
+                    expression.getLine(),
+                    expression.getColumn());
         }
+    }
+
+    private int getIntegerArgument(CallExpression callExpression, int index) {
+        Expression argument = callExpression.getArguments().get(index);
+        Object value = evaluate(argument);
+
+        if (!(value instanceof Integer integer)) {
+            throw new RuntimeException(
+                    "range() arguments must be integers",
+                    argument.getLine(),
+                    argument.getColumn()
+            );
+        }
+
+        return integer;
     }
 
     public Object getVariable(String name) {

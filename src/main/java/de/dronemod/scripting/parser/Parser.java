@@ -85,7 +85,9 @@ public class Parser {
         }
 
         Expression expression = parseExpression();
-        return new ExpressionStatement(expression);
+        return new ExpressionStatement(expression,
+                expression.getLine(),
+                expression.getColumn());
     }
 
     private Token peek() {
@@ -145,7 +147,9 @@ public class Parser {
         Token variable = consume(TokenType.IDENTIFIER, "Identifier expected");
         consume(TokenType.ASSIGN, "Assign expected");
 
-        return new AssignmentStatement(variable.getValue(), parseExpression());
+        return new AssignmentStatement(variable.getValue(), parseExpression(),
+                 variable.getLine(),
+                variable.getColumn());
     }
 
     private Expression parseExpression() {
@@ -157,35 +161,57 @@ public class Parser {
         switch (token.getType()) {
             case INTEGER:
                 advance();
-                return new LiteralExpression(Integer.parseInt(token.getValue()));
+                return new LiteralExpression(
+                        Integer.parseInt(token.getValue()),
+                        token.getLine(),
+                        token.getColumn()
+                );
             case FLOAT:
                 advance();
-                return new LiteralExpression(Double.parseDouble(token.getValue()));
+                return new LiteralExpression(
+                        Double.parseDouble(token.getValue()),
+                        token.getLine(),
+                        token.getColumn()
+                );
             case STRING:
                 advance();
-                return new LiteralExpression(token.getValue());
+                return new LiteralExpression(token.getValue(),
+                        token.getLine(),
+                        token.getColumn());
             case TRUE:
                 advance();
-                return new LiteralExpression(true);
+                return new LiteralExpression(true,
+                        token.getLine(),
+                        token.getColumn());
             case FALSE:
                 advance();
-                return new LiteralExpression(false);
+                return new LiteralExpression(false,
+                        token.getLine(),
+                        token.getColumn());
             case IDENTIFIER:
                 advance();
-                Expression expression = new VariableExpression(token.getValue());
+                Expression expression = new VariableExpression(token.getValue(),
+                        token.getLine(),
+                        token.getColumn());
 
                 if (check(TokenType.DOT)) {
                     consume(TokenType.DOT, "Expected '.'");
                     Token member = consume(TokenType.IDENTIFIER, "Expected member name");
 
-                    expression = new MemberExpression(expression, member.getValue());
+                    expression = new MemberExpression(expression,
+                            member.getValue(),
+                            token.getLine(),
+                            token.getColumn());
                 }
                 else if (check(TokenType.LEFT_PAREN)) {
                     List<Expression> arguments = new ArrayList<>();
                     consume(TokenType.LEFT_PAREN, "Expected '('");
                     if (check(TokenType.RIGHT_PAREN)) {
                         advance();
-                        expression = new CallExpression(expression, arguments);
+                        expression = new CallExpression(expression,
+                                arguments,
+                                token.getLine(),
+                                token.getColumn());
                     }
                     else {
                         while (true) {
@@ -197,7 +223,10 @@ public class Parser {
                         }
 
                         consume(TokenType.RIGHT_PAREN, "Expected ')'");
-                        expression = new CallExpression(expression, arguments);
+                        expression = new CallExpression(expression,
+                                arguments,
+                                token.getLine(),
+                                token.getColumn());
                     }
                 }
 
@@ -225,7 +254,9 @@ public class Parser {
             expression = new BinaryExpression(
                     expression,
                     operator.getType(),
-                    expression2
+                    expression2,
+                    operator.getLine(),
+                    operator.getColumn()
             );
         }
 
@@ -244,7 +275,9 @@ public class Parser {
             expression = new BinaryExpression(
                     expression,
                     operator.getType(),
-                    expression2
+                    expression2,
+                    operator.getLine(),
+                    operator.getColumn()
             );
         }
 
@@ -261,7 +294,9 @@ public class Parser {
             return new BinaryExpression(
                     expression,
                     operator.getType(),
-                    expression2
+                    expression2,
+                    operator.getLine(),
+                    operator.getColumn()
             );
         }
 
@@ -273,7 +308,10 @@ public class Parser {
             Token operator = tokens.get(position - 1);
             Expression operand = parseUnary();
 
-            return new UnaryExpression(operand, operator.getType());
+            return new UnaryExpression(operand,
+                    operator.getType(),
+                    operator.getLine(),
+                    operator.getColumn());
         }
 
         return parsePower();
@@ -293,7 +331,11 @@ public class Parser {
             Token operator = tokens.get(position - 1);
             Expression expression2 = parseTerm();
 
-            expression = new BinaryExpression(expression, operator.getType(), expression2);
+            expression = new BinaryExpression(expression,
+                    operator.getType(),
+                    expression2,
+                    operator.getLine(),
+                    operator.getColumn());
         }
 
         return expression;
@@ -304,7 +346,10 @@ public class Parser {
             Token operator = tokens.get(position - 1);
             Expression operand = parseNot();
 
-            return new UnaryExpression(operand, operator.getType());
+            return new UnaryExpression(operand,
+                    operator.getType(),
+                    operator.getLine(),
+                    operator.getColumn());
         }
 
         return parseComparison();
@@ -320,7 +365,9 @@ public class Parser {
             expression = new BinaryExpression(
                     expression,
                     operator.getType(),
-                    expression2
+                    expression2,
+                    operator.getLine(),
+                    operator.getColumn()
             );
         }
 
@@ -337,7 +384,9 @@ public class Parser {
             expression = new BinaryExpression(
                     expression,
                     operator.getType(),
-                    expression2
+                    expression2,
+                    operator.getLine(),
+                    operator.getColumn()
             );
         }
 
@@ -365,11 +414,13 @@ public class Parser {
         return new CompoundAssignmentStatement(
                 variable.getValue(),
                 operator.getType(),
-                parseExpression()
+                parseExpression(),
+                variable.getLine(),
+                variable.getColumn()
         );
     }
 
-    private BlockStatement parseBlock() {
+    private BlockStatement parseBlock(int line, int column) {
         consume(TokenType.INDENT, "Indent expected");
 
         List<Statement> statements = new ArrayList<>();
@@ -402,55 +453,65 @@ public class Parser {
 
         consume(TokenType.DEDENT, "Dedent expected");
 
-        return new BlockStatement(statements);
+        return new BlockStatement(statements, line, column);
     }
 
     private IfStatement parseIfStatement() {
         BlockStatement elseBlock = null;
-        consume(TokenType.IF, "If expected");
+        Token token = consume(TokenType.IF, "If expected");
         Expression condition = parseExpression();
         consume(TokenType.COLON, "Colon expected");
         consume(TokenType.NEWLINE, "NewLine expected");
-        BlockStatement thenBlock = parseBlock();
+        BlockStatement thenBlock = parseBlock(token.getLine(), token.getColumn());
         skipNewlines();
 
         if (match(TokenType.ELSE)) {
             consume(TokenType.COLON, "Colon expected");
             consume(TokenType.NEWLINE, "NewLine expected");
-            elseBlock = parseBlock();
+            elseBlock = parseBlock(token.getLine(), token.getColumn());
         }
-        return new IfStatement(condition, thenBlock, elseBlock);
+        return new IfStatement(condition,
+                thenBlock,
+                elseBlock,
+                token.getLine(),
+                token.getColumn());
     }
 
     private ForStatement parseForStatement() {
-        consume(TokenType.FOR, "For expected");
+        Token token = consume(TokenType.FOR, "For expected");
         Token variableToken = consume(TokenType.IDENTIFIER, "Identifier expected");
-        VariableExpression variable = new VariableExpression(variableToken.getValue());
+        VariableExpression variable = new VariableExpression(variableToken.getValue(),
+                variableToken.getLine(),
+                variableToken.getColumn());
         consume(TokenType.IN, "In expected");
         Expression iterable = parseExpression();
         consume(TokenType.COLON, "Colon expected");
         consume(TokenType.NEWLINE, "NewLine expected");
-        BlockStatement body = parseBlock();
-        return new ForStatement(variable, iterable, body);
+        BlockStatement body = parseBlock(token.getLine(), token.getColumn());
+        return new ForStatement(variable,
+                iterable,
+                body,
+                token.getLine(),
+                token.getColumn());
     }
 
     private WhileStatement parseWhileStatement() {
-        consume(TokenType.WHILE, "While expected");
+        Token token = consume(TokenType.WHILE, "While expected");
         Expression condition = parseExpression();
         consume(TokenType.COLON, "Colon expected");
         consume(TokenType.NEWLINE, "NewLine expected");
-        BlockStatement body = parseBlock();
-        return new WhileStatement(condition, body);
+        BlockStatement body = parseBlock(token.getLine(), token.getColumn());
+        return new WhileStatement(condition, body, token.getLine(), token.getColumn());
     }
 
     private BreakStatement parseBreakStatement() {
-        consume(TokenType.BREAK, "Break expected");
-        return new BreakStatement();
+        Token token = consume(TokenType.BREAK, "Break expected");
+        return new BreakStatement(token.getLine(), token.getColumn());
     }
 
     private ContinueStatement parseContinueStatement() {
-        consume(TokenType.CONTINUE, "Continue expected");
-        return new ContinueStatement();
+        Token token = consume(TokenType.CONTINUE, "Continue expected");
+        return new ContinueStatement(token.getLine(), token.getColumn());
     }
 
 }

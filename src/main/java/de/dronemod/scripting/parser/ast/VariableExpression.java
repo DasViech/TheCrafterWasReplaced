@@ -6,7 +6,8 @@ public class VariableExpression extends Expression {
 
     private final String name;
 
-    public VariableExpression(String name) {
+    public VariableExpression(String name, int line, int column) {
+        super(line, column);
         this.name = Objects.requireNonNull(name);
     }
 

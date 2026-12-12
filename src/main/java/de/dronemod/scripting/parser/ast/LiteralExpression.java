@@ -6,7 +6,8 @@ public class LiteralExpression extends Expression {
 
     private final Object value;
 
-    public LiteralExpression(Object value) {
+    public LiteralExpression(Object value, int line, int column) {
+        super(line, column);
         this.value = Objects.requireNonNull(value);
     }
 

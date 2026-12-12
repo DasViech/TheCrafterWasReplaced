@@ -42,13 +42,13 @@ import de.dronemod.item.ModItems;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.network.syncher.EntityDataAccessor;
-import net.minecraft.network.syncher.EntityDataSerializers;
-import net.minecraft.network.syncher.SynchedEntityData;
+import de.dronemod.scripting.controller.DroneScriptController;
 
 
 
 public class DroneEntity extends Mob implements GeoEntity {
+
+    private final DroneScriptController scriptController;
 
     private static final EntityDataAccessor<Integer> DATA_HURT =
             SynchedEntityData.defineId(
@@ -75,7 +75,7 @@ public class DroneEntity extends Mob implements GeoEntity {
 
     public DroneEntity(EntityType<? extends DroneEntity> entityType, Level level) {
         super(entityType, level);
-
+        this.scriptController = new DroneScriptController(this);
         setNoGravity(true);
     }
 
@@ -400,6 +400,10 @@ public class DroneEntity extends Mob implements GeoEntity {
         }
 
         return true;
+    }
+
+    public DroneScriptController getScriptController() {
+        return scriptController;
     }
 
 }

@@ -11,6 +11,7 @@ import java.util.Objects;
 public class Interpreter {
 
     private final Environment environment;
+    private int loopDepth = 0;
 
     public Interpreter() {
         this.environment = new Environment();
@@ -51,31 +52,55 @@ public class Interpreter {
             }
         }
         else if (statement instanceof WhileStatement whileStatement) {
-            while (true) {
-                Object condition = evaluate(whileStatement.getCondition());
-                if (!(condition instanceof Boolean)) {
-                    throw new RuntimeException("While condition must be a boolean");
+            loopDepth++;
+
+            try {
+                while (true) {
+                    Object condition = evaluate(whileStatement.getCondition());
+                    if (!(condition instanceof Boolean)) {
+                        throw new RuntimeException("While condition must be a boolean");
+                    }
+                    if (!(Boolean) condition) {
+                        break;
+                    }
+                    try {
+                        execute(whileStatement.getBody());
+                    } catch (BreakSignal breakSignal) {
+                        break;
+                    } catch (ContinueSignal continueSignal) {
+
+                    }
                 }
-                if (!(Boolean) condition) {
-                    break;
-                }
-                execute(whileStatement.getBody());
+            } finally {
+                loopDepth--;
             }
         }
         else if (statement instanceof ForStatement forStatement) {
             Object iterable = evaluate(forStatement.getIterable());
-            if (iterable instanceof List<?> list) {
-                String variableName = forStatement.getVariable().getName();
+            loopDepth++;
 
-                for (Object value : list) {
-                    if (environment.contains(variableName)) {
-                        environment.assign(variableName, value);
+            try {
+                if (iterable instanceof List<?> list) {
+                    String variableName = forStatement.getVariable().getName();
+
+                    for (Object value : list) {
+                        if (environment.contains(variableName)) {
+                            environment.assign(variableName, value);
+                        }
+                        else {
+                            environment.define(variableName, value);
+                        }
+                        try {
+                            execute(forStatement.getBody());
+                        } catch (BreakSignal breakSignal) {
+                            break;
+                        } catch (ContinueSignal continueSignal) {
+
+                        }
                     }
-                    else {
-                        environment.define(variableName, value);
-                    }
-                    execute(forStatement.getBody());
                 }
+            } finally {
+                loopDepth--;
             }
         }
         else if (statement instanceof ExpressionStatement expressionStatement) {
@@ -99,6 +124,18 @@ public class Interpreter {
             ));
 
             environment.assign(variableName, result);
+        }
+        else if (statement instanceof BreakStatement) {
+            if (loopDepth == 0) {
+                throw new RuntimeException("break can only be used inside a loop");
+            }
+            throw new BreakSignal();
+        }
+        else if (statement instanceof ContinueStatement) {
+            if (loopDepth == 0) {
+                throw new RuntimeException("continue can only be used inside a loop");
+            }
+            throw new ContinueSignal();
         }
     }
 

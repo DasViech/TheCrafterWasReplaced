@@ -9,6 +9,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 
 import java.util.ArrayList;
@@ -395,6 +397,70 @@ public class Interpreter {
                             drone.blockPosition().below()
                     ).getBlock();
                 }
+                else if (functionName.equals("get_x")) {
+                    if (!callExpression.getArguments().isEmpty()) {
+                        throw new RuntimeException(
+                                "Expected no arguments",
+                                callExpression.getLine(),
+                                callExpression.getColumn()
+                        );
+                    }
+
+                    return drone.blockPosition().getX();
+                }
+                else if (functionName.equals("get_y")) {
+                    if (!callExpression.getArguments().isEmpty()) {
+                        throw new RuntimeException(
+                                "Expected no arguments",
+                                callExpression.getLine(),
+                                callExpression.getColumn()
+                        );
+                    }
+
+                    return drone.blockPosition().getY();
+                }
+                else if (functionName.equals("get_z")) {
+                    if (!callExpression.getArguments().isEmpty()) {
+                        throw new RuntimeException(
+                                "Expected no arguments",
+                                callExpression.getLine(),
+                                callExpression.getColumn()
+                        );
+                    }
+
+                    return drone.blockPosition().getZ();
+                }
+                else if (functionName.equals("get_item_count")) {
+                    if (callExpression.getArguments().size() != 1) {
+                        throw new RuntimeException(
+                                "Expected one argument",
+                                callExpression.getLine(),
+                                callExpression.getColumn()
+                        );
+                    }
+
+                    Object argument = evaluate(callExpression.getArguments().getFirst());
+
+                    if (!(argument instanceof Item item)) {
+                        throw new RuntimeException(
+                                "Expected an item",
+                                callExpression.getLine(),
+                                callExpression.getColumn()
+                        );
+                    }
+
+                    int count = 0;
+
+                    for (int i = 0; i < drone.getInventory().getContainerSize(); i++) {
+                        ItemStack stack = drone.getInventory().getItem(i);
+
+                        if (stack.is(item)) {
+                            count += stack.getCount();
+                        }
+                    }
+
+                    return count;
+                }
                 else {
                     throw new RuntimeException(
                             "Unknown function: " + functionName,
@@ -767,6 +833,20 @@ public class Interpreter {
                 }
 
                 return BuiltInRegistries.BLOCK.getValue(identifier);
+            }
+
+            if (namespace.equals("Item")) {
+                Identifier identifier = Identifier.withDefaultNamespace(member);
+
+                if (!BuiltInRegistries.ITEM.containsKey(identifier)) {
+                    throw new RuntimeException(
+                            "Unknown item: " + member,
+                            expression.getLine(),
+                            expression.getColumn()
+                    );
+                }
+
+                return BuiltInRegistries.ITEM.getValue(identifier);
             }
         }
 

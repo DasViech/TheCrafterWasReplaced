@@ -125,12 +125,8 @@ public class DroneCommands {
                                         }
 
                                         String source = """
-                                                for count in range(10):
-                                                    move(Direction.north)
-                                                    if count % 2 == 0:
-                                                        place(Block.dirt)
-                                                    else:
-                                                        place(Block.stone)
+                                                print(get_item_count(Block.stone))
+                                                
                                                 """;
 
                                         lastSpawnedDrone.getScriptController().startScript(source);

@@ -13,26 +13,13 @@ public class InterpreterTest {
         Interpreter interpreter = new Interpreter();
 
         String source = """
-        print("Start")
-
-        for i in range(5):
-            if i == 2:
-                print("Skipping 2")
-                continue
-
-            print(i)
-
-        print("Loop finished")
-
-        for j in range(5):
-            if j == 3:
-                print("Breaking at 3")
-                break
-
-            print(j)
-
-        print("Finished")
-        """;
+                print("Start")
+                move(Direction.north)
+                print("Moved north")
+                move(Direction.east)
+                print("Moved east")
+                print("Finished")
+                """;
 
         Lexer lexer = new Lexer(source);
         Parser parser = new Parser(lexer.tokenize());

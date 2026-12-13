@@ -79,7 +79,7 @@ public class DroneEntity extends Mob implements GeoEntity {
         setNoGravity(true);
     }
 
-    public void moveOneBlock(Direction direction) {
+    public boolean moveOneBlock(Direction direction) {
         Vec3 movement = new Vec3(
                 direction.getStepX(),
                 direction.getStepY(),
@@ -91,13 +91,13 @@ public class DroneEntity extends Mob implements GeoEntity {
         ).relative(direction);
 
         if (!level().getBlockState(targetPos).isAir()) {
-            return;
+            return false;
         }
 
         AABB targetBox = getBoundingBox().move(movement);
 
         if (!level().noCollision(this, targetBox)) {
-            return;
+            return false;
         }
 
         if (direction.getAxis() != Direction.Axis.Y) {
@@ -115,6 +115,8 @@ public class DroneEntity extends Mob implements GeoEntity {
         if (direction.getAxis() != Direction.Axis.Y) {
             triggerAnim("flight", "flight_forward");
         }
+
+        return true;
     }
 
     @Override
@@ -162,11 +164,15 @@ public class DroneEntity extends Mob implements GeoEntity {
         super.addAdditionalSaveData(output);
 
         for (int i = 0; i < inventory.getContainerSize(); i++) {
-            output.store(
-                    "Slot" + i,
-                    ItemStack.CODEC,
-                    inventory.getItem(i)
-            );
+            ItemStack stack = inventory.getItem(i);
+
+            if (!stack.isEmpty()) {
+                output.store(
+                        "Slot" + i,
+                        ItemStack.CODEC,
+                        stack
+                );
+            }
         }
     }
 
@@ -278,6 +284,10 @@ public class DroneEntity extends Mob implements GeoEntity {
     }
 
     public boolean placeBlock(ServerLevel level) {
+        return placeBlock(level, null);
+    }
+
+    public boolean placeBlock(ServerLevel level, Block requestedBlock) {
         BlockPos blockPos = this.blockPosition().below();
 
         // Target must be replaceable
@@ -285,7 +295,7 @@ public class DroneEntity extends Mob implements GeoEntity {
             return false;
         }
 
-        // Find first block in drone inventory
+        // Find matching block in drone inventory
         for (int i = 0; i < inventory.getContainerSize(); i++) {
             ItemStack stack = inventory.getItem(i);
 
@@ -293,7 +303,11 @@ public class DroneEntity extends Mob implements GeoEntity {
                 continue;
             }
 
-            // Create a copy so the real inventory is not changed yet
+            // Skip blocks that do not match the requested block
+            if (requestedBlock != null && blockItem.getBlock() != requestedBlock) {
+                continue;
+            }
+
             ItemStack placementStack = stack.copy();
 
             BlockHitResult hitResult = new BlockHitResult(
@@ -343,8 +357,12 @@ public class DroneEntity extends Mob implements GeoEntity {
     public void tick() {
         super.tick();
 
-        if (!level().isClientSide() && getDamage() > 0.0F) {
-            setDamage(Math.max(0.0F, getDamage() - 1.0F));
+        if (!level().isClientSide()) {
+            if (getDamage() > 0.0F) {
+                setDamage(Math.max(0.0F, getDamage() - 1.0F));
+            }
+
+            scriptController.tick();
         }
     }
 

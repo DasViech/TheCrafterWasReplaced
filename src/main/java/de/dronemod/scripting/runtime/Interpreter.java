@@ -1,7 +1,15 @@
 package de.dronemod.scripting.runtime;
 
+import de.dronemod.entity.DroneEntity;
 import de.dronemod.scripting.parser.ast.*;
 import de.dronemod.scripting.lexer.TokenType;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.Block;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -12,15 +20,24 @@ import java.util.Deque;
 
 public class Interpreter {
 
+    private static final int MAX_EXECUTION_STEPS = 10_000;
+
     private Environment environment;
     private final Deque<Object> executionStack = new ArrayDeque<>();
     private InterpreterState state = InterpreterState.READY;
+    private final DroneEntity drone;
+    private int executionSteps;
+
+    public Interpreter(DroneEntity drone) {
+        this.drone = drone;
+    }
 
     public Interpreter() {
-
+        this.drone = null;
     }
 
     public void interpret(List<Statement> statements) {
+        executionSteps = 0;
         environment = new Environment();
         executionStack.clear();
 
@@ -366,6 +383,18 @@ public class Interpreter {
 
                     return iterable;
                 }
+                else if (functionName.equals("get_block")) {
+                    if (!callExpression.getArguments().isEmpty()) {
+                        throw new RuntimeException(
+                                "Expected no arguments",
+                                callExpression.getLine(),
+                                callExpression.getColumn());
+                    }
+
+                    return drone.level().getBlockState(
+                            drone.blockPosition().below()
+                    ).getBlock();
+                }
                 else {
                     throw new RuntimeException(
                             "Unknown function: " + functionName,
@@ -374,6 +403,9 @@ public class Interpreter {
                     );
                 }
             }
+        }
+        else if (expression instanceof MemberExpression memberExpression) {
+            return evaluateMember(memberExpression);
         }
         throw new RuntimeException(
                 "Unsupported expression",
@@ -462,6 +494,12 @@ public class Interpreter {
         if (executionStack.isEmpty()) {
             state = InterpreterState.FINISHED;
             return false;
+        }
+
+        executionSteps++;
+
+        if (executionSteps > MAX_EXECUTION_STEPS) {
+            throw new RuntimeException("Maximum execution steps exceeded");
         }
 
         return true;
@@ -589,9 +627,101 @@ public class Interpreter {
                 }
 
                 Object value = evaluate(callExpression.getArguments().getFirst());
-                System.out.println(value);
+
+                if (!(drone.level() instanceof ServerLevel serverLevel)) {
+                    throw new RuntimeException(
+                            "Print can only be executed on the server",
+                            callExpression.getLine(),
+                            callExpression.getColumn()
+                    );
+                }
+
+                for (ServerPlayer serverPlayer : serverLevel.players()) {
+                    serverPlayer.sendSystemMessage(
+                            Component.literal(String.valueOf(value))
+                    );
+                }
 
                 return ExecutionResult.CONTINUE;
+            }
+            if (functionName.equals("move")) {
+                if (callExpression.getArguments().size() != 1) {
+                    throw new RuntimeException(
+                            "Expected one argument",
+                            callExpression.getLine(),
+                            callExpression.getColumn()
+                    );
+                }
+
+                Object argument = evaluate(callExpression.getArguments().getFirst());
+
+                if (!(argument instanceof Direction direction)) {
+                    throw new RuntimeException(
+                            "move() expects a direction",
+                            callExpression.getLine(),
+                            callExpression.getColumn()
+                    );
+                }
+
+                boolean moved = drone.moveOneBlock(direction);
+
+                return ExecutionResult.PAUSE;
+            }
+            if (functionName.equals("mine")) {
+                if (!callExpression.getArguments().isEmpty()) {
+                    throw new RuntimeException(
+                            "Expected no arguments",
+                            callExpression.getLine(),
+                            callExpression.getColumn()
+                    );
+                }
+
+                if (!(drone.level() instanceof ServerLevel serverLevel)) {
+                    throw new RuntimeException(
+                            "Mining can only be executed on the server",
+                            callExpression.getLine(),
+                            callExpression.getColumn()
+                    );
+                }
+
+                drone.mineBlock(serverLevel);
+
+                return ExecutionResult.PAUSE;
+            }
+            if (functionName.equals("place")) {
+                if (callExpression.getArguments().size() > 1) {
+                    throw new RuntimeException(
+                            "Expected zero or one argument",
+                            callExpression.getLine(),
+                            callExpression.getColumn()
+                    );
+                }
+
+                if (!(drone.level() instanceof ServerLevel serverLevel)) {
+                    throw new RuntimeException(
+                            "Cannot place block outside ServerLevel",
+                            callExpression.getLine(),
+                            callExpression.getColumn()
+                    );
+                }
+
+                if (callExpression.getArguments().isEmpty()) {
+                    drone.placeBlock(serverLevel);
+                } else {
+                    Object argument = evaluate(callExpression.getArguments().getFirst());
+
+                    if (!(argument instanceof Block block)) {
+                        throw new RuntimeException(
+                                "Expected a block",
+                                callExpression.getLine(),
+                                callExpression.getColumn()
+                        );
+                    }
+
+                    drone.placeBlock(serverLevel, block);
+                }
+
+                return ExecutionResult.PAUSE;
             }
         }
 
@@ -600,6 +730,56 @@ public class Interpreter {
                 callExpression.getLine(),
                 callExpression.getColumn()
         );
+    }
+
+    private Object evaluateMember(MemberExpression expression) {
+        Expression object = expression.getObject();
+
+        if (object instanceof VariableExpression variableExpression) {
+            String namespace = variableExpression.getName();
+            String member = expression.getMember();
+
+            if (namespace.equals("Direction")) {
+                return switch (member) {
+                    case "north" -> Direction.NORTH;
+                    case "south" -> Direction.SOUTH;
+                    case "east" -> Direction.EAST;
+                    case "west" -> Direction.WEST;
+                    case "up" -> Direction.UP;
+                    case "down" -> Direction.DOWN;
+                    default -> throw new RuntimeException(
+                            "Unknown direction: " + member,
+                            expression.getLine(),
+                            expression.getColumn()
+                    );
+                };
+            }
+
+            if (namespace.equals("Block")) {
+                Identifier identifier = Identifier.withDefaultNamespace(member);
+
+                if (!BuiltInRegistries.BLOCK.containsKey(identifier)) {
+                    throw new RuntimeException(
+                            "Unknown block: " + member,
+                            expression.getLine(),
+                            expression.getColumn()
+                    );
+                }
+
+                return BuiltInRegistries.BLOCK.getValue(identifier);
+            }
+        }
+
+        throw new RuntimeException(
+                "Unknown member",
+                expression.getLine(),
+                expression.getColumn()
+        );
+    }
+
+    public void stop() {
+        executionStack.clear();
+        state = InterpreterState.FINISHED;
     }
 
 }

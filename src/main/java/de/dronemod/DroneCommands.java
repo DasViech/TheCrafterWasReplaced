@@ -115,6 +115,34 @@ public class DroneCommands {
                                         return 0;
                                     })
                             )
+                            .then(Commands.literal("testscript")
+                                    .executes(context -> {
+                                        if (lastSpawnedDrone == null) {
+                                            context.getSource().sendFailure(
+                                                    Component.literal("No drone spawned!")
+                                            );
+                                            return 0;
+                                        }
+
+                                        String source = """
+                                                for count in range(10):
+                                                    move(Direction.north)
+                                                    if count % 2 == 0:
+                                                        place(Block.dirt)
+                                                    else:
+                                                        place(Block.stone)
+                                                """;
+
+                                        lastSpawnedDrone.getScriptController().startScript(source);
+
+                                        context.getSource().sendSuccess(
+                                                () -> Component.literal("Test script started!"),
+                                                false
+                                        );
+
+                                        return 1;
+                                    })
+                            )
             );
         });
     }

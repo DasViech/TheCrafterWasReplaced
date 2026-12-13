@@ -1,5 +1,6 @@
 package de.dronemod;
 
+import com.mojang.brigadier.arguments.StringArgumentType;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
@@ -8,6 +9,8 @@ import de.dronemod.entity.ModEntityTypes;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.core.Direction;
 import net.minecraft.core.BlockPos;
+
+import de.dronemod.TheCrafterWasReplaced;
 
 public class DroneCommands {
 
@@ -115,41 +118,46 @@ public class DroneCommands {
                                         return 0;
                                     })
                             )
-                            .then(Commands.literal("testscript")
-                                    .executes(context -> {
-                                        if (lastSpawnedDrone == null) {
-                                            context.getSource().sendFailure(
-                                                    Component.literal("No drone spawned!")
-                                            );
-                                            return 0;
-                                        }
 
-                                        String source = """
-                                                print("Taking all diamonds")
-                                                take_item(Item.diamond)
-                                                
-                                                print("Taking 10 dirt")
-                                                take_item(Item.dirt, 10)
-                                                
-                                                move(Direction.north)
-                                                
-                                                print("Storing all diamonds")
-                                                store_item(Item.diamond)
-                                                
-                                                print("Storing 5 dirt")
-                                                store_item(Item.dirt, 5)
-                                                """;
+                            .then(Commands.literal("run")
+                                    .then(Commands.argument("script", StringArgumentType.word())
+                                            .executes(context -> {
+                                                if (lastSpawnedDrone == null) {
+                                                    context.getSource().sendFailure(
+                                                            Component.literal("No drone spawned!")
+                                                    );
+                                                    return 0;
+                                                }
 
-                                        lastSpawnedDrone.getScriptController().startScript(source);
+                                                String scriptName = StringArgumentType.getString(
+                                                        context, "script"
+                                                );
 
-                                        context.getSource().sendSuccess(
-                                                () -> Component.literal("Test script started!"),
-                                                false
-                                        );
+                                                try {
+                                                    String source = TheCrafterWasReplaced
+                                                            .getScriptManager()
+                                                            .loadScript(scriptName + ".drone");
 
-                                        return 1;
-                                    })
+                                                    lastSpawnedDrone.getScriptController().startScript(source);
+
+                                                    context.getSource().sendSuccess(
+                                                            () -> Component.literal(
+                                                                    "Script started: " + scriptName
+                                                            ),
+                                                            false
+                                                    );
+
+                                                    return 1;
+                                                } catch (RuntimeException e) {
+                                                    context.getSource().sendFailure(
+                                                            Component.literal(e.getMessage())
+                                                    );
+                                                    return 0;
+                                                }
+                                            })
+                                    )
                             )
+
             );
         });
     }

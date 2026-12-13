@@ -7,6 +7,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.level.Level;
 import net.minecraft.core.Direction;
 import net.minecraft.world.phys.Vec3;
@@ -418,6 +419,138 @@ public class DroneEntity extends Mob implements GeoEntity {
         }
 
         return true;
+    }
+
+    private Container getContainerBelow(ServerLevel level) {
+        BlockPos blockPos = this.blockPosition().below();
+
+        BlockEntity blockEntity = level.getBlockEntity(blockPos);
+
+        if (blockEntity instanceof Container container) {
+            return container;
+        }
+
+        return null;
+    }
+
+    public int takeItem(ServerLevel level, Item item, int amount) {
+        Container container = getContainerBelow(level);
+
+        if (container == null) {
+            return 0;
+        }
+
+        int remaining = amount;
+        int transferred = 0;
+
+        for (int i = 0; i < container.getContainerSize(); i++) {
+            ItemStack stack = container.getItem(i);
+
+            if (!stack.is(item)) {
+                continue;
+            }
+
+            int available = stack.getCount();
+            int toTransfer = Math.min(available, remaining);
+
+            ItemStack extracted = stack.copy();
+            extracted.setCount(toTransfer);
+
+            int leftover = inventory.addItem(extracted).getCount();
+            int actuallyTransferred = toTransfer - leftover;
+
+            stack.shrink(actuallyTransferred);
+
+            transferred += actuallyTransferred;
+            remaining -= actuallyTransferred;
+
+            if (remaining <= 0) {
+                break;
+            }
+        }
+
+        container.setChanged();
+
+        return transferred;
+    }
+
+    public int takeItem(ServerLevel level, Item item) {
+        return takeItem(level, item, Integer.MAX_VALUE);
+    }
+
+    public int storeItem(ServerLevel level, Item item, int amount) {
+        Container container = getContainerBelow(level);
+
+        if (container == null) {
+            return 0;
+        }
+
+        int remaining = amount;
+        int transferred = 0;
+
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            ItemStack stack = inventory.getItem(i);
+
+            if (!stack.is(item)) {
+                continue;
+            }
+
+            int available = stack.getCount();
+            int toTransfer = Math.min(available, remaining);
+
+            ItemStack extracted = stack.copy();
+            extracted.setCount(toTransfer);
+
+            int actuallyTransferred = 0;
+
+            for (int slot = 0; slot < container.getContainerSize(); slot++) {
+                ItemStack targetStack = container.getItem(slot);
+
+                if (targetStack.isEmpty()) {
+                    int maxTransfer = Math.min(
+                            toTransfer - actuallyTransferred,
+                            extracted.getMaxStackSize()
+                    );
+
+                    ItemStack newStack = extracted.copy();
+                    newStack.setCount(maxTransfer);
+
+                    container.setItem(slot, newStack);
+                    actuallyTransferred += maxTransfer;
+                }
+                else if (targetStack.is(item) && targetStack.getCount() < targetStack.getMaxStackSize()) {
+                    int space = targetStack.getMaxStackSize() - targetStack.getCount();
+                    int transfer = Math.min(
+                            space,
+                            toTransfer - actuallyTransferred
+                    );
+
+                    targetStack.grow(transfer);
+                    actuallyTransferred += transfer;
+                }
+
+                if (actuallyTransferred >= toTransfer) {
+                    break;
+                }
+            }
+
+            stack.shrink(actuallyTransferred);
+
+            transferred += actuallyTransferred;
+            remaining -= actuallyTransferred;
+
+            if (remaining <= 0) {
+                break;
+            }
+        }
+
+        container.setChanged();
+
+        return transferred;
+    }
+
+    public int storeItem(ServerLevel level, Item item) {
+        return storeItem(level, item, Integer.MAX_VALUE);
     }
 
     public DroneScriptController getScriptController() {

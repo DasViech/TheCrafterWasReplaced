@@ -125,8 +125,19 @@ public class DroneCommands {
                                         }
 
                                         String source = """
-                                                print(get_item_count(Block.stone))
+                                                print("Taking all diamonds")
+                                                take_item(Item.diamond)
                                                 
+                                                print("Taking 10 dirt")
+                                                take_item(Item.dirt, 10)
+                                                
+                                                move(Direction.north)
+                                                
+                                                print("Storing all diamonds")
+                                                store_item(Item.diamond)
+                                                
+                                                print("Storing 5 dirt")
+                                                store_item(Item.dirt, 5)
                                                 """;
 
                                         lastSpawnedDrone.getScriptController().startScript(source);

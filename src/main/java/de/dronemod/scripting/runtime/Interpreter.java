@@ -789,6 +789,98 @@ public class Interpreter {
 
                 return ExecutionResult.PAUSE;
             }
+            if (functionName.equals("take_item")) {
+                if (callExpression.getArguments().isEmpty()
+                        || callExpression.getArguments().size() > 2) {
+                    throw new RuntimeException(
+                            "Expected one or two arguments",
+                            callExpression.getLine(),
+                            callExpression.getColumn()
+                    );
+                }
+
+                Object itemArgument = evaluate(callExpression.getArguments().getFirst());
+
+                if (!(itemArgument instanceof Item item)) {
+                    throw new RuntimeException(
+                            "Expected an item",
+                            callExpression.getLine(),
+                            callExpression.getColumn()
+                    );
+                }
+
+                if (!(drone.level() instanceof ServerLevel serverLevel)) {
+                    throw new RuntimeException(
+                            "Cannot access container outside ServerLevel",
+                            callExpression.getLine(),
+                            callExpression.getColumn()
+                    );
+                }
+
+                if (callExpression.getArguments().size() == 1) {
+                    drone.takeItem(serverLevel, item);
+                } else {
+                    int amount = getIntegerArgument(callExpression, 1);
+
+                    if (amount <= 0) {
+                        throw new RuntimeException(
+                                "Amount must be greater than zero",
+                                callExpression.getLine(),
+                                callExpression.getColumn()
+                        );
+                    }
+
+                    drone.takeItem(serverLevel, item, amount);
+                }
+
+                return ExecutionResult.PAUSE;
+            }
+            if (functionName.equals("store_item")) {
+                if (callExpression.getArguments().isEmpty()
+                        || callExpression.getArguments().size() > 2) {
+                    throw new RuntimeException(
+                            "Expected one or two arguments",
+                            callExpression.getLine(),
+                            callExpression.getColumn()
+                    );
+                }
+
+                Object itemArgument = evaluate(callExpression.getArguments().getFirst());
+
+                if (!(itemArgument instanceof Item item)) {
+                    throw new RuntimeException(
+                            "Expected an item",
+                            callExpression.getLine(),
+                            callExpression.getColumn()
+                    );
+                }
+
+                if (!(drone.level() instanceof ServerLevel serverLevel)) {
+                    throw new RuntimeException(
+                            "Cannot access container outside ServerLevel",
+                            callExpression.getLine(),
+                            callExpression.getColumn()
+                    );
+                }
+
+                if (callExpression.getArguments().size() == 1) {
+                    drone.storeItem(serverLevel, item);
+                } else {
+                    int amount = getIntegerArgument(callExpression, 1);
+
+                    if (amount <= 0) {
+                        throw new RuntimeException(
+                                "Amount must be greater than zero",
+                                callExpression.getLine(),
+                                callExpression.getColumn()
+                        );
+                    }
+
+                    drone.storeItem(serverLevel, item, amount);
+                }
+
+                return ExecutionResult.PAUSE;
+            }
         }
 
         throw new RuntimeException(

@@ -1,6 +1,5 @@
 package de.dronemod;
 
-import com.mojang.brigadier.arguments.StringArgumentType;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
@@ -9,8 +8,6 @@ import de.dronemod.entity.ModEntityTypes;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.core.Direction;
 import net.minecraft.core.BlockPos;
-
-import de.dronemod.TheCrafterWasReplaced;
 
 public class DroneCommands {
 
@@ -117,45 +114,6 @@ public class DroneCommands {
                                         );
                                         return 0;
                                     })
-                            )
-
-                            .then(Commands.literal("run")
-                                    .then(Commands.argument("script", StringArgumentType.word())
-                                            .executes(context -> {
-                                                if (lastSpawnedDrone == null) {
-                                                    context.getSource().sendFailure(
-                                                            Component.literal("No drone spawned!")
-                                                    );
-                                                    return 0;
-                                                }
-
-                                                String scriptName = StringArgumentType.getString(
-                                                        context, "script"
-                                                );
-
-                                                try {
-                                                    String source = TheCrafterWasReplaced
-                                                            .getScriptManager()
-                                                            .loadScript(scriptName + ".drone");
-
-                                                    lastSpawnedDrone.getScriptController().startScript(source);
-
-                                                    context.getSource().sendSuccess(
-                                                            () -> Component.literal(
-                                                                    "Script started: " + scriptName
-                                                            ),
-                                                            false
-                                                    );
-
-                                                    return 1;
-                                                } catch (RuntimeException e) {
-                                                    context.getSource().sendFailure(
-                                                            Component.literal(e.getMessage())
-                                                    );
-                                                    return 0;
-                                                }
-                                            })
-                                    )
                             )
 
             );

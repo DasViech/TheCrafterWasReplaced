@@ -102,4 +102,9 @@ public class DroneMenu extends AbstractContainerMenu {
                 && drone.isAlive()
                 && drone.distanceToSqr(player) <= 64.0;
     }
+
+    public DroneEntity getDrone() {
+        return drone;
+    }
+
 }

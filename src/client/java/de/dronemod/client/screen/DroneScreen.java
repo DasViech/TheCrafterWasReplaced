@@ -127,11 +127,11 @@ public class DroneScreen extends AbstractContainerScreen<DroneMenu> {
             double horizontalAmount,
             double verticalAmount
     ) {
-        int listX = this.leftPos + 8;
-        int listY = this.topPos + 26;
+        int listX = this.leftPos + SCRIPT_LIST_X;
+        int listY = this.topPos + SCRIPT_LIST_Y;
 
-        int listWidth = 48;
-        int listHeight = VISIBLE_SCRIPTS * 14;
+        int listWidth = SCRIPT_WIDTH;
+        int listHeight = VISIBLE_SCRIPTS * SCRIPT_HEIGHT;
 
         boolean mouseOverList =
                 mouseX >= listX &&
@@ -160,11 +160,8 @@ public class DroneScreen extends AbstractContainerScreen<DroneMenu> {
         double mouseY = event.y();
         int button = event.button();
         if (button == 1) {
-            int listX = this.leftPos + 8;
-            int listY = this.topPos + 26;
-
-            int listWidth = 48;
-            int entryHeight = 14;
+            int listX = this.leftPos + SCRIPT_LIST_X;
+            int listY = this.topPos + SCRIPT_LIST_Y;
 
             for (int i = 0; i < VISIBLE_SCRIPTS; i++) {
                 int scriptIndex = i + scrollOffset;
@@ -173,13 +170,13 @@ public class DroneScreen extends AbstractContainerScreen<DroneMenu> {
                     break;
                 }
 
-                int entryY = listY + i * entryHeight;
+                int entryY = listY + i * SCRIPT_HEIGHT;
 
                 boolean mouseOverEntry =
                         mouseX >= listX &&
-                                mouseX <= listX + listWidth &&
+                                mouseX <= listX + SCRIPT_WIDTH &&
                                 mouseY >= entryY &&
-                                mouseY <= entryY + 13;
+                                mouseY <= entryY + SCRIPT_HEIGHT - 1;
 
                 if (mouseOverEntry) {
                     selectedScript = availableScripts.get(scriptIndex);
@@ -188,17 +185,14 @@ public class DroneScreen extends AbstractContainerScreen<DroneMenu> {
             }
 
             // Start button
-            int buttonX = this.leftPos + 120;
-            int buttonY = this.topPos + 30;
-
-            int buttonWidth = 48;
-            int buttonHeight = 16;
+            int buttonX = this.leftPos + CONTROLS_X;
+            int buttonY = this.topPos + CONTROLS_Y;
 
             boolean mouseOverStart =
                     mouseX >= buttonX &&
-                            mouseX <= buttonX + buttonWidth &&
+                            mouseX <= buttonX + BUTTON_WIDTH &&
                             mouseY >= buttonY &&
-                            mouseY <= buttonY + buttonHeight;
+                            mouseY <= buttonY + BUTTON_HEIGHT;
 
             if (mouseOverStart && selectedScript != null) {
                 startSelectedScript();

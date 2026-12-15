@@ -2,7 +2,7 @@
 	"schemaVersion": 1,
 	"id": "drone-mod",
 	"version": "${version}",
-	"name": "TheCrafterWasReplaced",
+	"name": "The Crafter Was Replaced",
 	"description": "A programmable drone mod that lets you learn programming through Minecraft.",
 	"authors": [
 		"DasViech"
@@ -34,6 +34,6 @@
 		"minecraft": "~26.3",
 		"java": ">=25",
 		"fabric-api": "*",
-		"geckolib": "*"
+		"geckolib": ">=5.5.7"
 	}
 }

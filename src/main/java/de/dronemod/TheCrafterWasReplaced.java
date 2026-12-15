@@ -30,7 +30,7 @@ public class TheCrafterWasReplaced implements ModInitializer {
 		ModItems.initialize();
 		DroneCommands.register();
 
-		LOGGER.info("Hello Fabric world!");
+		LOGGER.info("TheCrafterWasReplaced initialized!");
 	}
 
 	public static Identifier id(String path) {

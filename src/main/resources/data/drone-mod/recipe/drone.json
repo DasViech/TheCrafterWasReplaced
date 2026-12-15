@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "IEI",
+    " S ",
+    "IRI"
+  ],
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "E": "minecraft:emerald",
+    "S": "minecraft:smooth_stone",
+    "R": "minecraft:redstone"
+  },
+  "result": {
+    "id": "drone-mod:drone",
+    "count": 1
+  }
+}

@@ -31,6 +31,32 @@ The following software is required to run this mod:
 
 For multiplayer, the mod and its required dependencies must also be installed on the server.
 
+## Usage
+
+### Crafting the Drone
+
+The Drone can be crafted using the following recipe:
+
+![Drone Crafting Recipe](docs/images/drone-recipe.png)
+
+### Using the Drone
+
+Right-click a Drone to open its user interface.
+
+![Drone User Interface](docs/images/drone-ui.png)
+
+The interface consists of three sections:
+
+- **Script List (Left):** Displays the available scripts. Select the script you want the Drone to execute.
+- **Inventory (Center):** Shows the items currently stored in the Drone's inventory.
+- **Start Button (Right):** Starts the currently selected script.
+
+## Scripting Language
+
+For a complete overview of the scripting language, its syntax,
+built-in functions and available drone commands, see the
+[Scripting Language Documentation](docs/scripting-language.md).
+
 ## *License*
 
 This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.

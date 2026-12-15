@@ -3,15 +3,15 @@
 	"id": "drone-mod",
 	"version": "${version}",
 	"name": "TheCrafterWasReplaced",
-	"description": "This is an example description! Tell everyone what your mod is about!",
+	"description": "A programmable drone mod that lets you learn programming through Minecraft.",
 	"authors": [
-		"Me!"
+		"DasViech"
 	],
 	"contact": {
-		"homepage": "https://fabricmc.net/",
-		"sources": "https://github.com/FabricMC/fabric-example-mod"
+		"sources": "https://github.com/DasViech/TheCrafterWasReplaced",
+		"issues": "https://github.com/DasViech/TheCrafterWasReplaced/issues"
 	},
-	"license": "CC0-1.0",
+	"license": "MIT",
 	"icon": "assets/drone-mod/icon.png",
 	"environment": "*",
 	"entrypoints": {
@@ -33,6 +33,7 @@
 		"fabricloader": ">=0.20.1",
 		"minecraft": "~26.3",
 		"java": ">=25",
-		"fabric-api": "*"
+		"fabric-api": "*",
+		"geckolib": "*"
 	}
 }

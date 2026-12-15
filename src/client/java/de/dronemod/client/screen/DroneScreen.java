@@ -263,7 +263,7 @@ public class DroneScreen extends AbstractContainerScreen<DroneMenu> {
 
         graphics.text(
                 this.font,
-                "Scripts",
+                Component.translatable("gui.drone-mod.scripts"),
                 listX,
                 y + 17,
                 COLOR_TEXT,
@@ -320,7 +320,7 @@ public class DroneScreen extends AbstractContainerScreen<DroneMenu> {
     ) {
         graphics.text(
                 this.font,
-                "Controls",
+                Component.translatable("gui.drone-mod.controls"),
                 x + CONTROLS_X,
                 y + 17,
                 COLOR_TEXT,
@@ -354,7 +354,7 @@ public class DroneScreen extends AbstractContainerScreen<DroneMenu> {
 
         graphics.text(
                 this.font,
-                "Start",
+                Component.translatable("gui.drone-mod.start"),
                 buttonX + 6,
                 buttonY + 4,
                 enabled ? COLOR_TEXT : 0xFF999999,

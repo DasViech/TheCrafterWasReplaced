@@ -7,6 +7,7 @@ import de.dronemod.scripting.parser.Parser;
 import de.dronemod.scripting.parser.ast.Statement;
 import de.dronemod.scripting.runtime.Interpreter;
 import de.dronemod.scripting.runtime.InterpreterState;
+import de.dronemod.scripting.runtime.RuntimeException;
 
 import java.util.List;
 
@@ -75,7 +76,11 @@ public class DroneScriptController {
                 }
             }
         } catch (RuntimeException exception) {
-            System.err.println("Drone script stopped: " + exception.getMessage());
+            System.err.println(
+                    "Drone script stopped: " + exception.getMessage()
+                            + " (Line " + exception.getLine()
+                            + ", Column " + exception.getColumn() + ")"
+            );
             running = false;
             interpreter.stop();
         }

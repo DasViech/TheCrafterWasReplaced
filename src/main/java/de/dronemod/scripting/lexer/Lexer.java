@@ -404,13 +404,14 @@ public class Lexer {
         int currentIndentation = indentStack.peek();
         int indentation = 0;
 
-        while (currentChar == ' ') {
-            indentation++;
+        while (currentChar == ' ' || currentChar == '\t') {
+            if (currentChar == '\t') {
+                indentation += 4;
+            } else {
+                indentation++;
+            }
+        
             advance();
-        }
-
-        if (currentChar == '\t') {
-            throw new LexerException("Tabs are not allowed for indentation", line, column);
         }
 
         if (currentChar == '\n' || currentChar == '\0' || currentChar == '#') {

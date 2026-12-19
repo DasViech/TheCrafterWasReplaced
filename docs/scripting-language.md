@@ -57,8 +57,102 @@ print("Hello World")
 print("Hello") # This is also a comment
 ```
 
+### Identifiers
+
+Identifiers are used to name variables and functions.
+
+The following rules apply:
+
+- An identifier must start with a letter or an underscore (`_`).
+- Subsequent characters may contain letters, digits and underscores.
+- Identifiers are case-sensitive.
+- Reserved keywords cannot be used as regular identifiers.
+
+Examples:
+
+```
+my_variable = 10
+_drone = 20
+drone1 = 30
+MyVariable = 40
+```
+
+### Identifiers
+
+Identifiers are used to name variables and functions.
+
+The following rules apply:
+
+- An identifier must start with a letter or an underscore (`_`).
+- Subsequent characters may contain letters, digits and underscores.
+- Identifiers are case-sensitive.
+- Reserved keywords cannot be used as regular identifiers.
+
+**Reserved Keywords**
+
+The following keywords have special meanings and cannot be used as regular identifiers:
+
+| Category | Keywords |
+|---|---|
+| Conditional statements | `if`, `else` |
+| Loops | `for`, `while`, `in` |
+| Loop control | `break`, `continue` |
+| Boolean values | `True`, `False` |
+| Logical operators | `and`, `or`, `not` |
+
+Examples:
+
+```
+my_variable = 10
+_drone = 20
+drone1 = 30
+MyVariable = 40
+```
 
 ## 3. Data Types
+
+The scripting language currently supports four basic data types: integers, floats, strings and booleans.
+
+### Integers
+
+Integers are whole numbers without decimal places.
+
+```
+age = 25
+temperature = -5
+```
+
+### Floats
+
+Floats are numbers with decimal places. A decimal point (`.`) is used to separate the integer and fractional parts.
+
+```
+pi = 3.14
+speed = 1.5
+```
+
+A float must contain digits both before and after the decimal point.
+
+### Strings
+
+Strings are used to represent text. They can be enclosed in either single (`'`) or double (`"`) quotes.
+
+```
+name = "Drone"
+message = 'Hello World'
+```
+
+Strings cannot contain newline characters.
+
+### Booleans
+
+Booleans represent logical values and can only be `True` or `False`.
+
+```
+is_ready = True
+is_finished = False
+```
+
 ## 4. Variables
 ## 5. Operators
 ## 6. Control Flow

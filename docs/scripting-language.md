@@ -68,26 +68,6 @@ The following rules apply:
 - Identifiers are case-sensitive.
 - Reserved keywords cannot be used as regular identifiers.
 
-Examples:
-
-```
-my_variable = 10
-_drone = 20
-drone1 = 30
-MyVariable = 40
-```
-
-### Identifiers
-
-Identifiers are used to name variables and functions.
-
-The following rules apply:
-
-- An identifier must start with a letter or an underscore (`_`).
-- Subsequent characters may contain letters, digits and underscores.
-- Identifiers are case-sensitive.
-- Reserved keywords cannot be used as regular identifiers.
-
 **Reserved Keywords**
 
 The following keywords have special meanings and cannot be used as regular identifiers:
